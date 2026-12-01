@@ -1,0 +1,31 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "fartak-vision",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "FRONTEND_ORIGIN": "http://localhost:5173",
+    "OPENAI_BASE_URL": "https://platform.doona.ai/v1",
+    "OPENAI_MODEL": "gpt-6.1-terra"
+  },
+  "ratelimits": [
+    { "name": "EXTRACTION_LIMITER", "namespace_id": "5101", "simple": { "limit": 5, "period": 60 } }
+  ],
+  "env": {
+    "production": {
+      "name": "fartak-vision",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": {
+        "FRONTEND_ORIGIN": "https://fartak-workshop.pages.dev",
+        "OPENAI_BASE_URL": "https://platform.doona.ai/v1",
+        "OPENAI_MODEL": "gpt-6.1-terra"
+      },
+      "ratelimits": [
+        { "name": "EXTRACTION_LIMITER", "namespace_id": "5102", "simple": { "limit": 5, "period": 60 } }
+      ]
+    }
+  }
+}

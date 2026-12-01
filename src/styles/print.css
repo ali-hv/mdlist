@@ -1,0 +1,51 @@
+.invoice-paper { box-sizing: border-box; width: 210mm; min-height: 297mm; padding: 11mm 8mm 7mm; color: #151515; direction: rtl; font-size: 8.5pt; line-height: 1.4; }
+.invoice-brand { display: grid; grid-template-columns: 36mm 1fr 36mm; align-items: center; gap: 1mm; margin: 6mm 0 4mm; direction: ltr; }
+.invoice-brand > span { direction: rtl; text-align: center; overflow-wrap: anywhere; font-size: 8pt; font-weight: 700; }
+.invoice-brand h2 { text-align: center; direction: rtl; font-size: 19pt; font-weight: 850; overflow-wrap: anywhere; line-height: 1.24; }
+.invoice-brand-dense { margin-block: 1mm 2mm; }
+.invoice-brand-dense h2 { font-size: 12.5pt; }
+.invoice-brand-dense > span { font-size: 6.5pt; }
+.invoice-topline { display: grid; grid-template-columns: 1.15fr 1fr .86fr .8fr; align-items: start; gap: 1.5mm; margin-bottom: 1.4mm; font-weight: 750; font-size: 8pt; }
+.invoice-topline span { min-width: 0; overflow-wrap: anywhere; }
+.invoice-topline bdi, .invoice-metadata bdi { margin-inline-start: 1mm; font-weight: 500; }
+.invoice-metadata { display: grid; grid-template-columns: 46% 29% 25%; border: .6mm solid #202020; border-bottom: 0; min-height: 36mm; }
+.invoice-header-dense { font-size: 7pt; line-height: 1.28; }
+.invoice-metadata.invoice-header-dense { min-height: 31mm; }
+.invoice-metadata > div { display: flex; flex-direction: column; gap: 1.2mm; padding: 2mm 2.6mm; overflow-wrap: anywhere; }
+.invoice-metadata > div:first-child { padding: 0; gap: 0; }
+.invoice-metadata > div:first-child p { padding: 2mm 2.6mm; flex: 1; }
+.invoice-metadata > div:first-child p:first-child { border-bottom: .22mm solid #202020; }
+.invoice-metadata > div + div { border-inline-start: .28mm solid #202020; }
+.invoice-sheet-count bdi { font-size: 1.25em; }
+.grain-options { display: flex; justify-content: space-between; gap: 1mm; margin-top: auto; white-space: nowrap; }
+.grain-options span { display: flex; align-items: center; gap: .9mm; }
+.grain-options i { display: inline-grid; place-items: center; font-style: normal; width: 4.2mm; height: 4.2mm; border: .22mm solid #242424; }
+.invoice-columns { display: grid; grid-template-columns: 1fr 1fr; direction: ltr; align-items: start; border: .6mm solid #202020; }
+.invoice-table { border-collapse: collapse; width: 100%; table-layout: fixed; text-align: center; line-height: 1.1; direction: ltr; font-size: 8pt; }
+.invoice-table + .invoice-table { border-inline-start: .5mm solid #222; }
+.invoice-table th, .invoice-table td { border-right: .22mm solid #222; border-bottom: .22mm solid #222; }
+.invoice-table th:last-child, .invoice-table td:last-child { border-right: 0; border-left: .3mm solid #222; }
+.invoice-table tbody tr:last-child td { border-bottom: 0; }
+.invoice-table thead tr { height: 7mm; font-weight: 750; }
+.invoice-table tbody tr { height: 6.9mm; break-inside: avoid; }
+.invoice-table td:not(.invoice-detail) { white-space: nowrap; }
+.iv-number { width: 7mm; }
+.iv-dimension { width: 14.3mm; }
+.iv-qty { width: 9mm; }
+.iv-pvc { width: 15.2mm; }
+.iv-small { font-size: 5.9pt; }
+.invoice-detail { text-align: right; padding: .25mm 1mm; font-size: 7pt; line-height: 2.6mm; }
+.invoice-pvc { line-height: 2.6mm; }
+.invoice-detail div { white-space: nowrap; }
+.invoice-footer { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 3mm; min-height: 12mm; padding-inline: 8mm 2mm; font-weight: 750; }
+.invoice-footer small { color: #3f3f3f; font-weight: 500; }
+
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  html, body, #root { width: 210mm; min-width: 0; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #111; }
+  .site-header, .stepper, .page-heading, .preview-toolbar, .toast, .modal { display: none !important; }
+  .workspace, .preview-shell, .preview-viewport, .invoice-scale, .invoice-document { display: block; width: auto; max-width: none; margin: 0; padding: 0; background: #fff; border: 0; border-radius: 0; overflow: visible; }
+  .invoice-scale { zoom: 1 !important; }
+  .invoice-paper { width: 210mm; min-height: 0; height: 296.5mm; margin: 0; box-shadow: none; break-after: page; break-inside: avoid; }
+  .invoice-paper:last-child { break-after: auto; }
+}

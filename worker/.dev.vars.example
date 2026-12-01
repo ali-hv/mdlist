@@ -1,0 +1,6 @@
+OPENAI_API_KEY=
+# Optional overrides for local development. Defaults are in wrangler.jsonc.
+# OPENAI_BASE_URL=https://api.openai.com/v1
+# OPENAI_MODEL=gpt-6.1-terra
+# Optional. Set only when the frontend has the matching Turnstile site key.
+# TURNSTILE_SECRET_KEY=
