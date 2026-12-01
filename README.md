@@ -34,6 +34,18 @@ This setup uses a Worker for the extraction API and a Cloudflare Pages Direct Up
 
 The current deployment is [Fartak on Cloudflare Pages](https://fartak-workshop.pages.dev). Its [extraction Worker](https://fartak-vision.alihv10000.workers.dev) accepts the Pages production origin.
 
+### Automatic deployments from GitHub
+
+The [deployment workflow](.github/workflows/deploy.yml) tests and builds every push to `main`, then deploys the Worker and the existing Pages project. It also supports a manual run on `main` from Actions.
+
+1. In Cloudflare, create a dedicated API token scoped to the Fartak account with **Workers Scripts → Edit** and **Cloudflare Pages → Edit**. [Worker CI authentication](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [Pages CI authentication](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
+2. In the GitHub repository, open **Settings → Secrets and variables → Actions** and add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The account ID is listed by `npx wrangler whoami`. Keep `OPENAI_API_KEY` in Cloudflare Worker secrets. [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
+3. In GitHub **Actions → Deploy to Cloudflare**, run the workflow on `main` to verify the setup.
+
+The frontend build uses the production Worker URL in the workflow. Set a GitHub Actions repository variable named `VITE_API_URL` to override it, or `VITE_TURNSTILE_SITE_KEY` to supply a public Turnstile site key.
+
+### Manual deployment
+
 ### 1. Create the account and front-end project
 
 Create a Cloudflare account, verify your email, and set up your `workers.dev` subdomain under **Workers & Pages** when prompted. Log in and create a Pages project. Pick a unique project name if `fartak-workshop` is taken. [Cloudflare dashboard](https://dash.cloudflare.com/sign-up) · [Direct Upload documentation](https://developers.cloudflare.com/pages/get-started/direct-upload/)
