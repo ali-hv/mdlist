@@ -142,7 +142,7 @@ curl -i -X OPTIONS "$API_ORIGIN/api/extract" \
 
 1. The approved preflight returns `204` with `Access-Control-Allow-Origin` set to the front-end origin. The unapproved origin returns `403`.
 2. Create an invoice in the deployed browser app and upload a sample photo you have permission to process. If Turnstile is enabled, complete the widget. Extract the rows, compare the result against the photo, correct any uncertain fields, and verify that the project and customer remain intact.
-3. For one length edge, quantity two, and original dimensions 158.4 × 68.5 cm, expect a cut size of 158.4 × 68.3 cm and 316.8 cm of PVC.
+3. For one length edge, quantity two, and original dimensions 158.4 × 68.5 cm, expect a cut size of 158.4 × 68.3 cm and 324.8 cm of PVC, including 4 cm of extra PVC per banded edge on each piece.
 4. Confirm the rows and click **چاپ و ذخیرهٔ PDF**. Select **Save as PDF**, A4 portrait, and disable browser headers and footers if enabled. With more than 52 short rows, check the continuing row numbers, repeated headers, and PDF page count.
 5. Try manual entry as a separate workflow. Check the Worker and OpenAI project configuration if the extraction endpoint returns a service error.
 
@@ -196,7 +196,7 @@ Set `PLAYWRIGHT_CHROME_PATH` to use an installed Chrome executable. Unit tests c
 ## Code map
 
 - `src/pages/` contains the Persian dashboard, order form, uploader, editor, and invoice preview.
-- `src/services/calculations.ts` applies the 0.2 cm cross-axis deductions and computes linear PVC totals with decimal arithmetic. The editor supports up to eight decimal places.
+- `src/services/calculations.ts` applies the 0.2 cm cross-axis deductions to the cut size and computes PVC totals from the original edge lengths plus 4 cm per banded edge on each piece. The editor supports up to eight decimal places.
 - `src/services/invoice.ts`, `src/components/Invoice.tsx`, and `src/styles/print.css` generate and paginate the A4 document. Rows with long source notes take more vertical space. PVC totals are grouped by board stock in the review step.
 - `shared/extraction.ts` defines the structured extraction and upload contract.
 - `worker/src/` validates incoming photos and calls OpenAI Responses. It performs transcription only. Groups can be traced back to their source photos in the browser.

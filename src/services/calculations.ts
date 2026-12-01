@@ -4,6 +4,7 @@ import type { Group, Item, ItemValues } from './order'
 
 const Exact = Decimal.clone({ precision: 40, toExpNeg: -30, toExpPos: 40 })
 const EDGE_THICKNESS_CM = new Exact('0.2')
+const PVC_ALLOWANCE_PER_EDGE_CM = 4
 
 export type ItemErrors = Partial<Record<keyof ItemValues, string>>
 export type CalculatedItem = {
@@ -70,7 +71,9 @@ export function calculateItem(item: Item, group: Group): { errors: ItemErrors; r
 
   const finalLength = length.minus(EDGE_THICKNESS_CM.times(pvcOnWidth))
   const finalWidth = width.minus(EDGE_THICKNESS_CM.times(pvcOnLength))
-  const totalPVC = finalLength.times(pvcOnLength).plus(finalWidth.times(pvcOnWidth)).times(quantity)
+  const totalPVC = length.plus(PVC_ALLOWANCE_PER_EDGE_CM).times(pvcOnLength)
+    .plus(width.plus(PVC_ALLOWANCE_PER_EDGE_CM).times(pvcOnWidth))
+    .times(quantity)
   return { errors, result: { item, group, finalLength: finalLength.toString(), finalWidth: finalWidth.toString(),
     totalPVC: totalPVC.toString(), quantity, pvcOnLength, pvcOnWidth } }
 }

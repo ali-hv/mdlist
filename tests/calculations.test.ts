@@ -6,18 +6,26 @@ import { group, item } from './fixtures'
 describe('PVC dimensions and linear length', () => {
   it.each([
     ['0', '0', '158.4', '68.5', '0'],
-    ['1', '0', '158.4', '68.3', '316.8'],
-    ['0', '1', '158.2', '68.5', '137'],
-    ['1', '1', '158.2', '68.3', '453'],
-    ['2', '2', '158', '68.1', '904.4'],
+    ['1', '0', '158.4', '68.3', '324.8'],
+    ['0', '1', '158.2', '68.5', '145'],
+    ['1', '1', '158.2', '68.3', '469.8'],
+    ['2', '2', '158', '68.1', '939.6'],
   ])('applies %s length edges and %s width edges', (pvcOnLength, pvcOnWidth, finalLength, finalWidth, totalPVC) => {
     const row = item({ pvcOnLength, pvcOnWidth, material: 'سفید' })
     expect(calculateItem(row, group([row])).result).toMatchObject({ finalLength, finalWidth, totalPVC })
   })
 
+  it.each([
+    ['150', '100', '1', '1', '2', '516'],
+    ['170', '120', '2', '1', '1', '472'],
+  ])('adds 4 cm to each banded edge on each %s × %s piece', (length, width, pvcOnLength, pvcOnWidth, quantity, totalPVC) => {
+    const row = item({ length, width, pvcOnLength, pvcOnWidth, quantity })
+    expect(calculateItem(row, group([row])).result?.totalPVC).toBe(totalPVC)
+  })
+
   it('handles mixed numerals, decimal separators and high-precision quantities exactly', () => {
     const row = item({ length: '١٫۰۰۰۰۰۰۰۱', width: '۰،۲۵', quantity: '۳', pvcOnLength: '١', material: 'سبز' })
-    expect(calculateItem(row, group([])).result).toMatchObject({ finalLength: '1.00000001', finalWidth: '0.05', totalPVC: '3.00000003' })
+    expect(calculateItem(row, group([])).result).toMatchObject({ finalLength: '1.00000001', finalWidth: '0.05', totalPVC: '15.00000003' })
   })
 
   it.each(['', '0', '-3', '5e3', '2.000000009', '100001'])('rejects invalid dimensions %s', length => {
@@ -40,7 +48,7 @@ describe('PVC dimensions and linear length', () => {
       quantity: expect.any(String),
     })
     expect(calculateOrder([group([item({ pvcOnLength: '1', material: ' ' })])]).materials)
-      .toEqual([{ material: '', length: '316.8' }])
+      .toEqual([{ material: '', length: '324.8' }])
   })
 
   it('sums shared material across groups and preserves distinct grades', () => {
@@ -51,9 +59,9 @@ describe('PVC dimensions and linear length', () => {
     expect(calculateOrder(groups)).toMatchObject({
       pieceCount: 10,
       materials: [
-        { material: 'سفید مات', length: '633.6' },
-        { material: 'سفید مات 2', length: '137' },
-        { material: 'سبز', length: '316.8' },
+        { material: 'سفید مات', length: '649.6' },
+        { material: 'سفید مات 2', length: '145' },
+        { material: 'سبز', length: '324.8' },
       ],
     })
   })
@@ -63,7 +71,7 @@ describe('PVC dimensions and linear length', () => {
       item({ pvcOnLength: '1', material: '۳میل' }), item({ pvcOnLength: '1', material: '۳ میل' }),
       item({ pvcOnLength: '1', material: '۵ میل' }),
     ])])
-    expect(result.materials).toEqual([{ material: '3 میل', length: '633.6' }, { material: '5 میل', length: '316.8' }])
+    expect(result.materials).toEqual([{ material: '3 میل', length: '649.6' }, { material: '5 میل', length: '324.8' }])
   })
 
   it('converts totals strictly above 999 cm and rounds the meter display to millimeters', () => {
