@@ -1,9 +1,9 @@
-import { displayDecimal, persian } from '../services/locale'
+import { displayDecimal, materialLabel, persian } from '../services/locale'
 import type { Order } from '../services/order'
 import { INVOICE_ROW_HEIGHT_MM, type InvoicePage } from '../services/invoice'
 
-function Header({ order }: { order: Order }) {
-  const dense = [order.company, order.project, order.customer, order.sheetSpecs, order.pvcSpecs].some(value => value.length > 42)
+function Header({ order, material }: { order: Order; material: string }) {
+  const dense = [order.company, order.project, order.customer, order.sheetSpecs, order.pvcSpecs, material].some(value => value.length > 42)
   return <>
     <div className={`invoice-brand ${dense ? 'invoice-brand-dense' : ''}`}><span>شماره <bdi>{persian(order.invoiceNumber || '—')}</bdi></span><h2>{order.company}</h2><span /></div>
     <div className={`invoice-topline ${dense ? 'invoice-header-dense' : ''}`}>
@@ -24,7 +24,10 @@ function Header({ order }: { order: Order }) {
           <span><i>{order.grain === 'grain' ? '✓' : ''}</i> راه‌دار</span><span><i>{order.grain === 'plain' ? '✓' : ''}</i> بدون راه</span>
         </p>
       </div>
-      <div className="invoice-sheet-count"><p><strong>تعداد ورق</strong><bdi>{persian(order.sheetCount)}</bdi></p></div>
+      <div>
+        <p className="invoice-sheet-count"><strong>تعداد ورق</strong><bdi>{persian(order.sheetCount)}</bdi></p>
+        <p><strong>جنس</strong><bdi>{materialLabel(material)}</bdi></p>
+      </div>
     </div>
   </>
 }
@@ -53,12 +56,15 @@ function PartsTable({ column }: { column: Column }) {
   </table>
 }
 
-export function Invoice({ order, pages }: { order: Order; pages: InvoicePage[] }) {
+export type MaterialInvoice = { material: string; pages: InvoicePage[] }
+
+export function Invoice({ order, invoices }: { order: Order; invoices: MaterialInvoice[] }) {
   return <div className="invoice-document">
-    {pages.map(({ columns }, index) => <article className="invoice-paper" key={index} aria-label={`برگه ${persian(index + 1)}`}>
-      <Header order={order} />
-      <div className="invoice-columns"><PartsTable column={columns[0]} /><PartsTable column={columns[1]} /></div>
-      <div className="invoice-footer"><span>امضای سفارش‌دهنده</span><small>برگه {persian(index + 1)} از {persian(pages.length)}</small></div>
-    </article>)}
+    {invoices.flatMap(({ material, pages }) => pages.map(({ columns }, index) =>
+      <article className="invoice-paper" key={`${material}:${index}`} aria-label={`${materialLabel(material)}، برگه ${persian(index + 1)}`}>
+        <Header order={order} material={material} />
+        <div className="invoice-columns"><PartsTable column={columns[0]} /><PartsTable column={columns[1]} /></div>
+        <div className="invoice-footer"><span>امضای سفارش‌دهنده</span><small>برگه {persian(index + 1)} از {persian(pages.length)}</small></div>
+      </article>))}
   </div>
 }

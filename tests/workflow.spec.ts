@@ -37,7 +37,7 @@ test('photo upload, failed request, retry, uncertainty editing and final invoice
   await expect(page.getByText('۱۵۸٫۵ × ۶۸٫۳')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'جنس، ردیف ۱' })).toHaveValue('سفید')
   await expect(page.getByRole('textbox', { name: 'توضیحات، ردیف ۱' })).toHaveValue('لبهٔ روبه‌رو')
-  await expect(page.locator('.material-totals')).toContainText('۳۲۵ سانتی‌متر')
+  await expect(page.getByRole('region', { name: 'سفید' }).locator('.review-metrics')).toContainText('۳۲۵ سانتی‌متر')
   await page.getByRole('button', { name: 'پیش‌نمایش فاکتور', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText('برای ادامه، اطلاعات قطعات را تأیید کنید.')
   await page.getByRole('checkbox').check()
@@ -61,18 +61,20 @@ test('shows large PVC totals in meters and reveals exact centimeters on hover an
   await page.getByRole('textbox', { name: 'عرض اولیه، ردیف ۱' }).fill('۵۰')
   await page.getByRole('textbox', { name: 'PVC روی طول، ردیف ۱' }).fill('۱')
   await page.getByRole('textbox', { name: 'جنس، ردیف ۱' }).fill('۳ میل')
-  const meters = page.getByRole('button', { name: '۴۱٫۴۱۳ متر' })
+  await page.getByRole('textbox', { name: 'جنس، ردیف ۱' }).press('Tab')
+  const material = page.getByRole('region', { name: '۳ میل' })
+  const meters = material.getByRole('button', { name: '۴۱٫۴۱۳ متر' })
   await expect(meters).toBeVisible()
-  const tooltip = page.locator('.material-length-hint')
+  const tooltip = material.getByRole('tooltip', { includeHidden: true })
   await expect(tooltip).toBeHidden()
   await meters.hover()
   await expect(tooltip).toBeVisible()
   await expect(tooltip).toHaveText('۴٬۱۴۱٫۳ سانتی‌متر')
   await meters.click()
-  await page.getByRole('heading', { name: 'جمع PVC به تفکیک جنس' }).hover()
+  await material.getByRole('heading').hover()
   await expect(tooltip).toBeVisible()
   await meters.click()
-  await page.getByRole('heading', { name: 'جمع PVC به تفکیک جنس' }).hover()
+  await material.getByRole('heading').hover()
   await expect(tooltip).toBeHidden()
 })
 
@@ -122,8 +124,8 @@ test('keeps maximum-length notes and headers inside printable A4 bounds', async 
   const data = structuredClone(extractionFixture)
   data.groups[0].name = 'W'.repeat(120)
   const row = data.groups[0].items[0]
-  data.groups[0].items = Array.from({ length: 10 }, (_, index) => ({
-    ...row, partName: 'W'.repeat(120), notes: 'W'.repeat(320), material: `${'W'.repeat(97)}${index}`,
+  data.groups[0].items = Array.from({ length: 10 }, () => ({
+    ...row, partName: 'W'.repeat(120), notes: 'W'.repeat(320), material: 'W'.repeat(100),
   }))
   await page.route(/\/api\/extract\?v=2$/, route => route.fulfill({ json: { pages: [data] } }))
   await page.goto('/')
@@ -154,4 +156,55 @@ test('keeps maximum-length notes and headers inside printable A4 bounds', async 
     expect(metric.overflows).toBe(false)
   }
   expect((await page.pdf({ preferCSSPageSize: true })).toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(metrics.length)
+})
+
+
+test('groups review and printable invoices by material across source groups', async ({ page }) => {
+  const row = extractionFixture.groups[0].items[0]
+  const data = { groups: [
+    { name: 'گروه اول', items: [
+      { ...row, notes: 'سفید اول' },
+      { ...row, material: 'آبی', length: 170, quantity: 1, notes: 'آبی اول' },
+    ] },
+    { name: 'گروه دوم', items: [
+      { ...row, material: ' سفيد ', quantity: 1, pvcOnLength: 0, notes: 'سفید دوم' },
+      { ...row, material: 'آبی', length: null, quantity: 3, pvcOnLength: 0, notes: 'قطعهٔ منتقل‌شده' },
+    ] },
+  ] }
+  await page.route(/\/api\/extract\?v=2$/, route => route.fulfill({ json: { pages: [data] } }))
+  await openUpload(page)
+  await page.locator('input[type=file]').setInputFiles(uploadFixture)
+  await page.getByRole('button', { name: 'استخراج اطلاعات با هوش مصنوعی' }).click()
+  const overall = page.getByRole('region', { name: 'جمع کل سفارش' })
+  const white = page.getByRole('region', { name: 'سفید' })
+  const blue = page.getByRole('region', { name: 'آبی' })
+  await expect(page.locator('.edit-table')).toHaveCount(2)
+  await expect(white.locator('tbody tr')).toHaveCount(2)
+  await expect(blue.locator('tbody tr')).toHaveCount(2)
+  await expect(overall.locator('.metric strong')).toHaveText(['۴', '۴', '۴۹۸٫۸ سانتی‌متر'])
+  await expect(white.locator('.metric strong')).toHaveText(['۲', '۳', '۳۲۴٫۸ سانتی‌متر'])
+  await expect(blue.locator('.metric strong')).toHaveText(['۲', '۱', '۱۷۴ سانتی‌متر'])
+
+  await blue.getByRole('textbox', { name: 'طول اولیه، ردیف ۴' }).fill('۱۰۰')
+  const material = blue.getByRole('textbox', { name: 'جنس، ردیف ۴' })
+  await material.fill('سفید')
+  await material.press('Tab')
+  await expect(white.locator('tbody tr')).toHaveCount(3)
+  await expect(blue.locator('tbody tr')).toHaveCount(1)
+  await expect(overall.locator('.metric strong')).toHaveText(['۴', '۷', '۴۹۸٫۸ سانتی‌متر'])
+  await expect(white.locator('.metric strong')).toHaveText(['۳', '۶', '۳۲۴٫۸ سانتی‌متر'])
+
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'پیش‌نمایش فاکتور', exact: true }).click()
+  const papers = page.locator('.invoice-paper')
+  await expect(papers).toHaveCount(2)
+  await expect(papers.nth(0).locator('.populated-row .invoice-detail')).toHaveText(['سفید اول', 'سفید دوم', 'قطعهٔ منتقل‌شده'])
+  await expect(papers.nth(1).locator('.populated-row .invoice-detail')).toHaveText(['آبی اول'])
+  await expect(papers.nth(1).locator('.populated-row td').first()).toHaveText('۱')
+  await expect(papers.nth(1).locator('.invoice-footer')).toContainText('برگه ۱ از ۱')
+  await page.getByRole('combobox', { name: 'جنس', exact: true }).selectOption({ label: 'آبی' })
+  await expect(papers).toHaveCount(1)
+  await expect(papers.first()).toHaveAccessibleName('آبی، برگه ۱')
+  await page.emulateMedia({ media: 'print' })
+  expect((await page.pdf({ preferCSSPageSize: true })).toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
 })

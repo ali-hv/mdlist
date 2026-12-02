@@ -48,7 +48,7 @@ describe('PVC dimensions and linear length', () => {
       quantity: expect.any(String),
     })
     expect(calculateOrder([group([item({ pvcOnLength: '1', material: ' ' })])]).materials)
-      .toEqual([{ material: '', length: '324.8' }])
+      .toMatchObject([{ material: '', totals: { rowCount: 1, pieceCount: 2, totalPVC: '324.8' } }])
   })
 
   it('sums shared material across groups and preserves distinct grades', () => {
@@ -57,11 +57,12 @@ describe('PVC dimensions and linear length', () => {
       group([item({ pvcOnLength: '1', material: 'سفید مات' }), item({ pvcOnLength: '1', material: 'سبز' }), item()]),
     ]
     expect(calculateOrder(groups)).toMatchObject({
-      pieceCount: 10,
+      totals: { rowCount: 5, pieceCount: 10, totalPVC: '1119.4' },
       materials: [
-        { material: 'سفید مات', length: '649.6' },
-        { material: 'سفید مات 2', length: '145' },
-        { material: 'سبز', length: '324.8' },
+        { material: 'سفید مات', totals: { rowCount: 2, pieceCount: 4, totalPVC: '649.6' } },
+        { material: 'سفید مات 2', totals: { rowCount: 1, pieceCount: 2, totalPVC: '145' } },
+        { material: 'سبز', totals: { rowCount: 1, pieceCount: 2, totalPVC: '324.8' } },
+        { material: '', totals: { rowCount: 1, pieceCount: 2, totalPVC: '0' } },
       ],
     })
   })
@@ -71,7 +72,10 @@ describe('PVC dimensions and linear length', () => {
       item({ pvcOnLength: '1', material: '۳میل' }), item({ pvcOnLength: '1', material: '۳ میل' }),
       item({ pvcOnLength: '1', material: '۵ میل' }),
     ])])
-    expect(result.materials).toEqual([{ material: '3 میل', length: '649.6' }, { material: '5 میل', length: '324.8' }])
+    expect(result.materials).toMatchObject([
+      { material: '3 میل', totals: { rowCount: 2, pieceCount: 4, totalPVC: '649.6' } },
+      { material: '5 میل', totals: { rowCount: 1, pieceCount: 2, totalPVC: '324.8' } },
+    ])
   })
 
   it('converts totals strictly above 999 cm and rounds the meter display to millimeters', () => {

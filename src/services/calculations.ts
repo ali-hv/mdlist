@@ -17,7 +17,24 @@ export type CalculatedItem = {
   pvcOnLength: number
   pvcOnWidth: number
 }
-export type MaterialTotal = { material: string; length: string }
+type ReviewRow = { group: Group; item: Item; index: number; result?: CalculatedItem }
+export type OrderTotals = { rowCount: number; pieceCount: number; totalPVC: string }
+
+function emptyTotals() {
+  return { rowCount: 0, pieceCount: 0, totalPVC: new Exact(0) }
+}
+
+function countRow(totals: ReturnType<typeof emptyTotals>, row?: CalculatedItem) {
+  totals.rowCount++
+  if (row) {
+    totals.pieceCount += row.quantity
+    totals.totalPVC = totals.totalPVC.plus(row.totalPVC)
+  }
+}
+
+function formatTotals(totals: ReturnType<typeof emptyTotals>): OrderTotals {
+  return { ...totals, totalPVC: totals.totalPVC.toString() }
+}
 
 function normalizeMaterial(value: string) {
   return asciiDigits(value.normalize('NFC'))
@@ -79,27 +96,29 @@ export function calculateItem(item: Item, group: Group): { errors: ItemErrors; r
 }
 
 export function calculateOrder(groups: Group[]) {
-  const rows: CalculatedItem[] = []
   const errors = new Map<string, ItemErrors>()
-  const totals = new Map<string, Decimal>()
-  let pieceCount = 0
+  const totals = emptyTotals()
+  const materials = new Map<string, { items: ReviewRow[]; rows: CalculatedItem[]; totals: typeof totals }>()
 
   for (const group of groups) {
-    for (const item of group.items) {
-      const calculated = calculateItem(item, group)
-      if (!calculated.result) {
-        errors.set(item.id, calculated.errors)
-        continue
+    group.items.forEach((item, index) => {
+      const material = normalizeMaterial(item.material)
+      let bucket = materials.get(material)
+      if (!bucket) {
+        bucket = { items: [], rows: [], totals: emptyTotals() }
+        materials.set(material, bucket)
       }
-      const row = calculated.result
-      rows.push(row)
-      pieceCount += row.quantity
-      if (row.totalPVC === '0') continue
-      const name = normalizeMaterial(item.material)
-      totals.set(name, (totals.get(name) ?? new Exact(0)).plus(row.totalPVC))
-    }
+      const { errors: itemErrors, result } = calculateItem(item, group)
+      bucket.items.push({ group, item, index, result })
+      countRow(bucket.totals, result)
+      countRow(totals, result)
+      if (result) bucket.rows.push(result)
+      else errors.set(item.id, itemErrors)
+    })
   }
 
-  const materials: MaterialTotal[] = Array.from(totals, ([material, length]) => ({ material, length: length.toString() }))
-  return { rows, errors, pieceCount, materials }
+  return {
+    errors, totals: formatTotals(totals),
+    materials: Array.from(materials, ([material, bucket]) => ({ material, ...bucket, totals: formatTotals(bucket.totals) })),
+  }
 }

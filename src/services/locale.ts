@@ -46,3 +46,7 @@ export function validJalali(value: string) {
   }
   return false
 }
+
+export function materialLabel(material: string) {
+  return persian(material) || 'جنس نامشخص'
+}

@@ -2,8 +2,8 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, ArrowDown, ArrowUp, Calculator, Copy, ImageIcon, Layers3, Plus, Ruler, Trash2 } from 'lucide-react'
 import type { ConfidenceField } from '../../shared/extraction'
 import { Dialog, NextButton, PageTitle, StepActions } from '../components/UI'
-import { pvcLengthInMeters, type calculateOrder } from '../services/calculations'
-import { displayDecimal, persian } from '../services/locale'
+import { pvcLengthInMeters, type calculateOrder, type OrderTotals } from '../services/calculations'
+import { displayDecimal, materialLabel, persian } from '../services/locale'
 import { newGroup, newItem, type Group, type Item, type ItemValues, type SourceImage } from '../services/order'
 
 type Confirm = (title: string, text: string, action: () => void, label?: string) => void
@@ -34,8 +34,7 @@ export function Review({ groups, change, calculation, images, back, next, confir
   const [source, setSource] = useState<SourceImage | null>(null)
   const [focused, setFocused] = useState<{ id: string; name: keyof ItemValues } | null>(null)
   const referenceSelect = useRef<HTMLSelectElement>(null)
-  const rows = new Map(calculation.rows.map(item => [item.item.id, item]))
-  const rowCount = groups.reduce((total, group) => total + group.items.length, 0)
+  const { rowCount } = calculation.totals
   const flags = groups.reduce((total, group) => total + group.items.reduce((sum, item) => sum + item.uncertain.length, 0), 0)
   let position = 0
 
@@ -58,9 +57,10 @@ export function Review({ groups, change, calculation, images, back, next, confir
     requestAnimationFrame(() => document.getElementById(id)?.focus())
   }
 
-  function addRow(group: Group) {
-    const item = newItem()
-    updateGroup(group, { items: [...group.items, item] })
+  function addRow(group?: Group, material = '') {
+    const item = { ...newItem(), material }
+    if (group) updateGroup(group, { items: [...group.items, item] })
+    else update([...groups, { ...newGroup(), items: [item] }])
     focusNew(`${item.id}-partName`)
   }
 
@@ -81,7 +81,7 @@ export function Review({ groups, change, calculation, images, back, next, confir
 
   function validate() {
     setSubmitted(true)
-    if (!rowCount) { document.getElementById('add-group')?.focus(); return }
+    if (!rowCount) { document.getElementById('add-row')?.focus(); return }
     const first = calculation.errors.entries().next().value
     if (first) {
       focusNew(`${first[0]}-${Object.keys(first[1])[0]}`)
@@ -95,37 +95,37 @@ export function Review({ groups, change, calculation, images, back, next, confir
     <PageTitle title="بازبینی قطعات" description="درستی ابعاد اولیه، تعداد و جهت لبه‌چسبانی را بررسی کنید. همهٔ ابعاد بر حسب سانتی‌متر هستند.">
       {images.length > 0 && <button className="button button-outline" onClick={() => setSource(images[0])}><ImageIcon size={18} />عکس‌های اصلی</button>}
     </PageTitle>
-    <div className="review-metrics">
-      <Metric icon={<Layers3 size={19} />} label="ردیف قطعه" value={persian(rowCount)} />
-      <Metric icon={<Calculator size={19} />} label="تعداد قطعات معتبر" value={displayDecimal(calculation.pieceCount, true)} />
-      <Metric icon={<Ruler size={19} />} label="گروه‌های مصرف PVC" value={persian(calculation.materials.length)} />
-    </div>
+    <section aria-labelledby="order-totals">
+      <h2 className="review-summary-title" id="order-totals">جمع کل سفارش</h2>
+      <ReviewMetrics totals={calculation.totals} />
+    </section>
     {flags > 0 && <div className="review-notice"><AlertCircle size={18} /><span>{persian(flags)} مقدار نامطمئن با رنگ کهربایی مشخص شده است. آن‌ها را با عکس اصلی تطبیق دهید.</span></div>}
     {groups.length > 0 && <p className="table-scroll-hint">برای دیدن همهٔ ستون‌ها، جدول را افقی پیمایش کنید.</p>}
-    {groups.map((group, groupIndex) => {
-      const groupSource = images.find(image => image.id === group.sourceId)
-      const focusedError = focused && group.items.some(item => item.id === focused.id)
+    {calculation.materials.map(({ material, items, totals }) => {
+      const label = materialLabel(material)
+      const last = items[items.length - 1]
+      const focusedError = focused && items.some(({ item }) => item.id === focused.id)
         ? calculation.errors.get(focused.id)?.[focused.name] : undefined
-      return <section className="panel group-panel" key={group.id} aria-label={group.name || `گروه ${persian(groupIndex + 1)}`}>
+      return <section className="panel group-panel" key={material} aria-label={label}>
         <div className="group-header">
           <span className="feature-icon compact"><Layers3 size={18} /></span>
-          <input className="group-name" id={`group-${group.id}`} aria-label={`نام گروه ${persian(groupIndex + 1)}`}
-            placeholder={`گروه ${persian(groupIndex + 1)} (اختیاری)`} value={group.name} maxLength={120}
-            onChange={event => updateGroup(group, { name: event.target.value })} />
-          <div className="group-actions">
-            {groupSource && <button className="icon-button" aria-label="مشاهدهٔ عکس این گروه" title="عکس این گروه" onClick={() => setSource(groupSource)}><ImageIcon size={18} /></button>}
-            <button className="icon-button" aria-label="گروه به بالا" title="گروه به بالا" disabled={groupIndex === 0} onClick={() => update(move(groups, groupIndex, -1))}><ArrowUp size={17} /></button>
-            <button className="icon-button" aria-label="گروه به پایین" title="گروه به پایین" disabled={groupIndex === groups.length - 1} onClick={() => update(move(groups, groupIndex, 1))}><ArrowDown size={17} /></button>
-            <button className="icon-button danger-icon" aria-label="حذف گروه" title="حذف گروه" onClick={() => confirm('حذف گروه', 'این گروه و همهٔ قطعات آن از سفارش جاری حذف می‌شوند.', () => update(groups.filter(entry => entry.id !== group.id)), 'حذف گروه')}><Trash2 size={17} /></button>
-          </div>
+          <h2 className="material-heading">{label}</h2>
         </div>
+        <ReviewMetrics totals={totals} />
         <div className="table-scroll" tabIndex={0} aria-label="جدول قابل پیمایش قطعات">
-          <table className="edit-table">
+          <table className="edit-table" aria-label={label}>
             <thead><tr><th scope="col">ردیف</th>{columns.map(column => <th scope="col" key={column.name}>{column.title}</th>)}<th scope="col">طول × عرض برش</th><th scope="col">عملیات</th></tr></thead>
-            <tbody>{group.items.map((item, index) => {
+            <tbody>{items.map(({ group, item, index, result: row }, materialIndex) => {
               const rowNumber = persian(++position)
               const errors = calculation.errors.get(item.id)
-              const row = rows.get(item.id)
+              const previous = items[materialIndex - 1]
+              const following = items[materialIndex + 1]
+              function reorder(targetIndex: number) {
+                const updated = [...group.items]
+                updated[index] = updated[targetIndex]
+                updated[targetIndex] = item
+                updateGroup(group, { items: updated })
+              }
               return <tr key={item.id}>
                 <th scope="row">{rowNumber}</th>
                 {columns.map(({ name, title, numeric, limit }) => {
@@ -144,7 +144,12 @@ export function Review({ groups, change, calculation, images, back, next, confir
                     onBlur: () => setFocused(null),
                   }
                   return <td className={`cell-${name}`} key={name}>
-                    {name === 'notes' ? <textarea {...field} rows={1} dir="auto" onChange={event => editItem(group, item, name, event.target.value)} />
+                    {name === 'material' ? <input {...field} value={undefined} defaultValue={item.material} dir="auto"
+                      onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur() }}
+                      onBlur={event => {
+                        field.onBlur()
+                        if (event.currentTarget.value !== item.material) editItem(group, item, name, event.currentTarget.value)
+                      }} /> : name === 'notes' ? <textarea {...field} rows={1} dir="auto" onChange={event => editItem(group, item, name, event.target.value)} />
                       : <input {...field} dir={numeric ? 'ltr' : 'auto'} inputMode={numeric} onChange={event => editItem(group, item, name, event.target.value)} />}
                     {(error || flagged) && <span className="sr-only" id={`${id}-hint`}>{error || 'مقدار نیازمند بازبینی'}</span>}
                   </td>
@@ -152,25 +157,39 @@ export function Review({ groups, change, calculation, images, back, next, confir
                 <td className="calculation-cell">{row ? <bdi dir="ltr">{displayDecimal(row.finalLength)} × {displayDecimal(row.finalWidth)}</bdi> : '—'}</td>
                 <td><div className="row-actions">
                   <button className="icon-button" title="تکثیر ردیف" aria-label={`تکثیر ردیف ${rowNumber}`} onClick={() => duplicate(group, index)}><Copy size={15} /></button>
-                  <button className="icon-button" title="انتقال به بالا" aria-label={`انتقال ردیف ${rowNumber} به بالا`} disabled={index === 0} onClick={() => updateGroup(group, { items: move(group.items, index, -1) })}><ArrowUp size={15} /></button>
-                  <button className="icon-button" title="انتقال به پایین" aria-label={`انتقال ردیف ${rowNumber} به پایین`} disabled={index === group.items.length - 1} onClick={() => updateGroup(group, { items: move(group.items, index, 1) })}><ArrowDown size={15} /></button>
+                  <button className="icon-button" title="انتقال به بالا" aria-label={`انتقال ردیف ${rowNumber} به بالا`} disabled={previous?.group.id !== group.id} onClick={() => reorder(previous.index)}><ArrowUp size={15} /></button>
+                  <button className="icon-button" title="انتقال به پایین" aria-label={`انتقال ردیف ${rowNumber} به پایین`} disabled={following?.group.id !== group.id} onClick={() => reorder(following.index)}><ArrowDown size={15} /></button>
                   <button className="icon-button danger-icon" title="حذف ردیف" aria-label={`حذف ردیف ${rowNumber}`} onClick={() => confirm('حذف ردیف', 'این قطعه از سفارش جاری حذف می‌شود.', () => updateGroup(group, { items: group.items.filter(entry => entry.id !== item.id) }), 'حذف ردیف')}><Trash2 size={15} /></button>
                 </div></td>
               </tr>
             })}</tbody>
           </table>
         </div>
-        <div className="group-footer"><button className="button button-quiet" onClick={() => addRow(group)}><Plus size={17} />افزودن ردیف</button></div>
+        <div className="group-footer"><button className="button button-quiet" onClick={() => addRow(last.group, last.item.material)}><Plus size={17} />افزودن ردیف</button></div>
         {focusedError && <p className="field-error cell-feedback">{focusedError}</p>}
       </section>
     })}
-    <button id="add-group" className="button button-outline add-group" onClick={addGroup}><Plus size={18} />افزودن گروه</button>
-    <section className="panel totals-panel"><h2>جمع PVC به تفکیک جنس</h2>
-      {calculation.materials.length ? <dl className="material-totals">{calculation.materials.map(({ material, length }) => <div key={material}>
-        <dt>{persian(material) || 'جنس نامشخص'}</dt><dd><MaterialLength centimeters={length} /></dd>
-      </div>)}</dl>
-        : <p>برای ردیف‌های معتبر، مصرف PVC ثبت نشده است.</p>}
-    </section>
+    <button id="add-row" className="button button-outline add-group" onClick={() => addRow(groups[groups.length - 1])}><Plus size={18} />افزودن ردیف با جنس جدید</button>
+    <details className="panel source-groups">
+      <summary>گروه‌های قطعات</summary>
+      {groups.map((group, groupIndex) => {
+        const groupSource = images.find(image => image.id === group.sourceId)
+        return <div className="group-header" key={group.id}>
+          <span className="feature-icon compact"><Layers3 size={18} /></span>
+          <input className="group-name" id={`group-${group.id}`} aria-label={`نام گروه ${persian(groupIndex + 1)}`}
+            placeholder={`گروه ${persian(groupIndex + 1)} (اختیاری)`} value={group.name} maxLength={120}
+            onChange={event => updateGroup(group, { name: event.target.value })} />
+          <div className="group-actions">
+            <button className="icon-button" aria-label="افزودن ردیف به گروه" title="افزودن ردیف به گروه" onClick={() => addRow(group)}><Plus size={18} /></button>
+            {groupSource && <button className="icon-button" aria-label="مشاهدهٔ عکس این گروه" title="عکس این گروه" onClick={() => setSource(groupSource)}><ImageIcon size={18} /></button>}
+            <button className="icon-button" aria-label="گروه به بالا" title="گروه به بالا" disabled={groupIndex === 0} onClick={() => update(move(groups, groupIndex, -1))}><ArrowUp size={17} /></button>
+            <button className="icon-button" aria-label="گروه به پایین" title="گروه به پایین" disabled={groupIndex === groups.length - 1} onClick={() => update(move(groups, groupIndex, 1))}><ArrowDown size={17} /></button>
+            <button className="icon-button danger-icon" aria-label="حذف گروه" title="حذف گروه" onClick={() => confirm('حذف گروه', 'این گروه و همهٔ قطعات آن از سفارش جاری حذف می‌شوند.', () => update(groups.filter(entry => entry.id !== group.id)), 'حذف گروه')}><Trash2 size={17} /></button>
+          </div>
+        </div>
+      })}
+      <div className="group-footer"><button className="button button-quiet" onClick={addGroup}><Plus size={17} />افزودن گروه</button></div>
+    </details>
     <div className="confirmation-panel">
       {(submitted || flags > 0) && calculation.errors.size > 0 && <p className="inline-alert" role={submitted ? 'alert' : undefined}><AlertCircle size={17} />{persian(calculation.errors.size)} ردیف مقدار ناقص یا نامعتبر دارد. برای جزئیات، خانهٔ مشخص‌شده را انتخاب کنید.</p>}
       {submitted && !rowCount && <p className="inline-alert" role="alert">برای ساخت فاکتور دست‌کم یک ردیف وارد کنید.</p>}
@@ -203,6 +222,14 @@ function MaterialLength({ centimeters }: { centimeters: string }) {
   </span>
 }
 
-function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+function ReviewMetrics({ totals }: { totals: OrderTotals }) {
+  return <div className="review-metrics">
+    <Metric icon={<Layers3 size={19} />} label="ردیف قطعه" value={persian(totals.rowCount)} />
+    <Metric icon={<Calculator size={19} />} label="تعداد قطعات معتبر" value={displayDecimal(totals.pieceCount, true)} />
+    <Metric icon={<Ruler size={19} />} label="مجموع مقدار PVC" value={<MaterialLength centimeters={totals.totalPVC} />} />
+  </div>
+}
+
+function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: ReactNode }) {
   return <div className="metric"><span className="feature-icon compact">{icon}</span><span>{label}</span><strong>{value}</strong></div>
 }
